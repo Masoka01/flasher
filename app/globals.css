@@ -1,0 +1,5 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body { background: #14181a; color: #e7e2d6; font-family: ui-sans-serif, system-ui, sans-serif; }
+:focus-visible { outline: 2px solid #e0a458; outline-offset: 2px; }
