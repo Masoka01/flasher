@@ -72,7 +72,7 @@ export default function Flasher() {
     const { ESPLoader, Transport } = await import("esptool-js");
     const transport = new Transport(port.current!, true);
     const terminal = { clean() {}, writeLine: say, write: () => {} };
-    const loader = new ESPLoader({ transport, baudrate: 460800, terminal });
+    const loader = new ESPLoader({ transport, baudrate: 460800, romBaudrate: 115200, terminal });
     const chip = await loader.main();
     say("Chip: " + chip);
     if (!/ESP32-C3/i.test(chip)) throw new Error("Ini bukan ESP32-C3 (" + chip + ")");
@@ -81,7 +81,7 @@ export default function Flasher() {
       flashSize: "keep", flashMode: "keep", flashFreq: "keep", eraseAll: false, compress: true,
       reportProgress: (_i: number, w: number, tot: number) => setPct(w / tot),
     } as any);
-    await loader.after("hard_reset");
+    await loader.hardReset();
     await transport.disconnect();
   }
 
