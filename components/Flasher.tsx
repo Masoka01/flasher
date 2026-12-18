@@ -39,11 +39,13 @@ export default function Flasher() {
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const say = (m: string) => setLog((l) => [...l.slice(-200), m]);
-  const supported = typeof navigator !== "undefined" && "serial" in navigator;
+  // Null until mounted so SSR and first client render match (avoids hydration mismatch).
+  const [supported, setSupported] = useState<boolean | null>(null);
   const t = target !== "auto" ? target : hinted;
   const visible = items.filter((i) => !t || i.target === t);
 
   useEffect(() => { listFirmware().then(setItems).catch((e) => setListErr(e.message)); }, []);
+  useEffect(() => { setSupported("serial" in navigator); }, []);
 
   async function connect() {
     try {
@@ -121,7 +123,7 @@ export default function Flasher() {
 
   return (
     <section className="mt-9 space-y-5" aria-label="Konsol flasher">
-      {!supported && (
+      {supported === false && (
         <div role="alert" className="flex items-start gap-3 rounded-xl border border-copper/30 bg-copper/[0.07] px-4 py-3 text-sm leading-relaxed text-copper-hi">
           <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-copper" />
           <p>Browser ini tidak mendukung Web Serial. Buka di Chrome, Edge, atau Firefox 151+ (desktop).</p>
