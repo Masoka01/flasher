@@ -117,7 +117,8 @@ export default function Admin() {
 
   return (
     <div className="mt-9 space-y-5">
-      <form onSubmit={upload} className="panel overflow-hidden">
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+      <form onSubmit={upload} className="panel min-w-0 overflow-hidden lg:col-span-5">
         <div className="panel-head">
           <span className="head-icon"><IconUpload className="h-[18px] w-[18px]" /></span>
           <div className="min-w-0">
@@ -167,7 +168,7 @@ export default function Admin() {
         </div>
       </form>
 
-      <div className="panel overflow-hidden">
+      <div className="panel min-w-0 overflow-hidden lg:col-span-7">
         <div className="panel-head">
           <span className="head-icon"><IconLayers className="h-[18px] w-[18px]" /></span>
           <div className="min-w-0 flex-1">
@@ -182,7 +183,7 @@ export default function Admin() {
             <p className="text-sm text-muted">Belum ada firmware yang diunggah.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-line/60">
+          <ul className="max-h-[420px] divide-y divide-line/60 overflow-auto lg:max-h-[560px]">
             {items.map((fw) => (
               <li key={fw.id} className="flex items-start gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-white/[0.02] sm:items-center sm:px-5">
                 <span className="tag mt-0.5 hidden shrink-0 sm:mt-0 sm:inline-flex">{targetLabel(fw.target)}</span>
@@ -208,6 +209,7 @@ export default function Admin() {
             ))}
           </ul>
         )}
+      </div>
       </div>
 
       <div className="flex justify-end">

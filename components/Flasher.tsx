@@ -130,6 +130,8 @@ export default function Flasher() {
         </div>
       )}
 
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
       {/* Perangkat */}
       <div className="panel">
         <div className="panel-head">
@@ -195,7 +197,7 @@ export default function Flasher() {
               </a>
             </div>
           ) : (
-            <ul className="divide-y divide-line/60">
+            <ul className="divide-y divide-line/60 lg:max-h-[360px] lg:overflow-auto">
               {visible.map((fw) => (
                 <li key={fw.id}>
                   <button
@@ -276,7 +278,9 @@ export default function Flasher() {
           </div>
         </div>
       </div>
+        </div>
 
+        <div className="min-w-0 space-y-5 lg:col-span-7">
       {/* Log */}
       <div className="panel overflow-hidden">
         <div className="panel-head">
@@ -288,7 +292,7 @@ export default function Flasher() {
           <span className="chip ml-auto">{log.length} baris</span>
         </div>
         <div className="p-3 sm:p-4">
-          <div className="log-well h-52" role="log" aria-live="polite" aria-label="Log aktivitas">
+          <div className="log-well h-52 lg:h-[calc(100vh-392px)] lg:min-h-80" role="log" aria-live="polite" aria-label="Log aktivitas">
             {log.length === 0 ? (
               <p className="text-muted-dim">Log muncul di sini.</p>
             ) : (
@@ -323,6 +327,8 @@ export default function Flasher() {
             </span>
           </li>
         </ul>
+      </div>
+        </div>
       </div>
     </section>
   );
