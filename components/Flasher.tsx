@@ -3,12 +3,26 @@ import { useEffect, useRef, useState } from "react";
 import { hint, STM32_IDS, Target } from "@/lib/devices";
 import { Stm32 } from "@/lib/stm32";
 import { downloadFirmware, Firmware, listFirmware } from "@/lib/firmware";
+import {
+  IconAlert,
+  IconArrowRight,
+  IconBolt,
+  IconBook,
+  IconCheck,
+  IconChip,
+  IconLayers,
+  IconTerminal,
+  IconUsb,
+} from "./icons";
 
 const toBinary = (u8: Uint8Array) => {
   let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
   return s;
 };
 const kb = (n: number) => (n / 1024).toFixed(1) + " KB";
+const targetLabel = (t: string) => (t === "esp32c3" ? "ESP32-C3" : t === "bluepill" ? "Blue Pill" : t);
+const logTone = (line: string) =>
+  /^Gagal\b/.test(line) ? "text-copper" : /^(Selesai|Checksum|Terdeteksi)\b/.test(line) ? "text-mint" : "text-[#c3cfcb]";
 
 export default function Flasher() {
   const port = useRef<SerialPort | null>(null);
@@ -100,62 +114,214 @@ export default function Flasher() {
   }
 
   const tab = (m: "catalog" | "file", label: string) => (
-    <button onClick={() => setMode(m)} className={"rounded px-3 py-1 text-sm " + (mode === m ? "bg-copper text-bench" : "border border-line")}>{label}</button>
+    <button type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="seg-btn">{label}</button>
   );
 
-  return (
-    <section className="mt-8 space-y-6">
-      {!supported && <p className="rounded border border-copper p-3 text-copper">Browser ini tidak mendukung Web Serial. Buka di Chrome atau Edge.</p>}
+  const progressPct = Math.round(pct * 100);
 
-      <div className="rounded-lg border border-line bg-panel p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <button onClick={connect} disabled={busy || !supported} className="rounded bg-copper px-4 py-2 font-medium text-bench disabled:opacity-40">Pilih perangkat</button>
-          <select value={target} onChange={(e) => setTarget(e.target.value as Target)} className="rounded border border-line bg-bench px-3 py-2">
-            <option value="auto">Target: otomatis</option>
-            <option value="esp32c3">ESP32-C3</option>
-            <option value="bluepill">STM32 Blue Pill</option>
-          </select>
+  return (
+    <section className="mt-9 space-y-5" aria-label="Konsol flasher">
+      {!supported && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-copper/30 bg-copper/[0.07] px-4 py-3 text-sm leading-relaxed text-copper-hi">
+          <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-copper" />
+          <p>Browser ini tidak mendukung Web Serial. Buka di Chrome, Edge, atau Firefox 151+ (desktop).</p>
         </div>
-        <p className="mt-3 text-sm text-mint">{found || "Belum ada perangkat."}</p>
+      )}
+
+      {/* Perangkat */}
+      <div className="panel">
+        <div className="panel-head">
+          <span className="head-icon"><IconUsb className="h-[18px] w-[18px]" /></span>
+          <div className="min-w-0">
+            <h2 className="panel-title">Perangkat</h2>
+            <p className="panel-desc">Hubungkan board lewat kabel USB.</p>
+          </div>
+        </div>
+        <div className="panel-body space-y-4">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+            <label className="block sm:flex-1">
+              <span className="field-label">Target</span>
+              <select value={target} onChange={(e) => setTarget(e.target.value as Target)} className="field select">
+                <option value="auto">Target: otomatis</option>
+                <option value="esp32c3">ESP32-C3</option>
+                <option value="bluepill">STM32 Blue Pill</option>
+              </select>
+            </label>
+            <button type="button" onClick={connect} disabled={busy || !supported} className="btn btn-copper w-full sm:w-auto">
+              <IconUsb className="h-4 w-4" />
+              Pilih perangkat
+            </button>
+          </div>
+          <div className="readout" role="status">
+            <span className={"led " + (found ? "led-ok" : "led-idle")} aria-hidden="true" />
+            <span className={"min-w-0 break-words leading-relaxed " + (found ? "text-mint" : "text-muted")}>
+              {found || "Belum ada perangkat."}
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="space-y-3 rounded-lg border border-line bg-panel p-4">
-        <div className="flex gap-2">{tab("catalog", "Katalog firmware")}{tab("file", "Upload file sendiri")}</div>
+      {/* Firmware */}
+      <div className="panel overflow-hidden">
+        <div className="panel-head">
+          <span className="head-icon"><IconLayers className="h-[18px] w-[18px]" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="panel-title">Firmware</h2>
+            <p className="panel-desc">Pilih dari katalog atau unggah file .bin sendiri.</p>
+          </div>
+          <div className="seg grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
+            {tab("catalog", "Katalog firmware")}
+            {tab("file", "Upload file sendiri")}
+          </div>
+        </div>
 
         {mode === "catalog" ? (
-          listErr ? <p className="text-sm text-copper">{listErr}</p> :
-          visible.length === 0 ? <p className="text-sm text-stone-400">Belum ada firmware{t ? " untuk target ini" : ""}.</p> :
-          <ul className="space-y-2">
-            {visible.map((fw) => (
-              <li key={fw.id}>
-                <button onClick={() => setSelId(fw.id)} aria-pressed={selId === fw.id}
-                  className={"w-full rounded border p-3 text-left " + (selId === fw.id ? "border-mint bg-bench" : "border-line")}>
-                  <span className="font-medium">{fw.name}</span>
-                  <span className="ml-2 font-mono text-xs text-stone-400">v{fw.version} · {fw.target} · {kb(fw.size_bytes)}</span>
-                  {fw.description && <span className="mt-1 block text-sm text-stone-400">{fw.description}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+          listErr ? (
+            <div className="panel-body">
+              <p role="alert" className="flex items-start gap-2 text-sm leading-relaxed text-copper">
+                <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{listErr}</span>
+              </p>
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="flex flex-col items-center gap-2.5 px-6 py-10 text-center">
+              <span className="head-icon"><IconLayers className="h-[18px] w-[18px]" /></span>
+              <p className="text-sm text-muted">Belum ada firmware{t ? " untuk target ini" : ""}.</p>
+              <a href="/admin" className="inline-flex items-center gap-1 text-xs font-medium text-copper transition-colors duration-150 hover:text-copper-hi">
+                Unggah lewat halaman admin
+                <IconArrowRight className="h-3 w-3" />
+              </a>
+            </div>
+          ) : (
+            <ul className="divide-y divide-line/60">
+              {visible.map((fw) => (
+                <li key={fw.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelId(fw.id)}
+                    aria-pressed={selId === fw.id}
+                    className="fw-row"
+                  >
+                    <span className="radio" aria-hidden="true">
+                      <IconCheck className="h-3 w-3" strokeWidth={2.4} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-sm font-semibold tracking-[-0.01em] text-ink">{fw.name}</span>
+                        <span className="tag">{targetLabel(fw.target)}</span>
+                      </span>
+                      {fw.description && (
+                        <span className="mt-1 block text-[13px] leading-snug text-muted">{fw.description}</span>
+                      )}
+                      <span className="mt-1.5 block font-mono text-[11px] leading-relaxed text-muted-dim">
+                        v{fw.version} · {kb(fw.size_bytes)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
         ) : (
-          <>
-            <input type="file" accept=".bin" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm" />
-            <label className="block text-sm">Alamat flash
-              <input value={address} onChange={(e) => setAddress(e.target.value)} className="ml-2 w-40 rounded border border-line bg-bench px-2 py-1 font-mono" />
+          <div className="panel-body space-y-4">
+            <div>
+              <span className="field-label">File firmware (.bin)</span>
+              <label className="well cursor-pointer">
+                <input
+                  type="file"
+                  accept=".bin"
+                  aria-label="File firmware (.bin)"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  className="file-input"
+                />
+              </label>
+              {file && (
+                <p className="mt-2 font-mono text-[11px] leading-relaxed text-muted">
+                  Dipilih: <span className="text-ink">{file.name}</span> · {kb(file.size)}
+                </p>
+              )}
+            </div>
+            <label className="block sm:max-w-[13rem]">
+              <span className="field-label">Alamat flash</span>
+              <input value={address} onChange={(e) => setAddress(e.target.value)} className="field font-mono" />
             </label>
-          </>
+          </div>
         )}
 
-        <button onClick={flash} disabled={busy} className="rounded bg-mint px-4 py-2 font-medium text-bench disabled:opacity-40">{busy ? "Sedang flash..." : "Flash firmware"}</button>
-        <div className="h-2 overflow-hidden rounded bg-bench"><div className="h-full bg-mint transition-all" style={{ width: pct * 100 + "%" }} /></div>
+        <div className="space-y-3.5 border-t border-line/60 px-4 py-4 sm:px-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={flash} disabled={busy} className="btn btn-mint w-full sm:w-auto">
+              {busy ? <span className="spinner" aria-hidden="true" /> : <IconBolt className="h-4 w-4" />}
+              {busy ? "Sedang flash..." : "Flash firmware"}
+            </button>
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.13em] text-muted-dim">Progres</span>
+              <span className="font-mono text-xl font-medium leading-none tabular-nums text-ink">
+                {progressPct}
+                <span className="text-xs text-muted">%</span>
+              </span>
+            </div>
+          </div>
+          <div
+            className={"progress " + (busy ? "is-busy" : "")}
+            role="progressbar"
+            aria-label="Progres flash"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressPct}
+          >
+            <div className="progress-fill" style={{ width: pct * 100 + "%" }} />
+          </div>
+        </div>
       </div>
 
-      <pre className="h-48 overflow-auto rounded-lg border border-line bg-black/40 p-3 font-mono text-xs text-stone-300">{log.join("\n") || "Log muncul di sini."}</pre>
+      {/* Log */}
+      <div className="panel overflow-hidden">
+        <div className="panel-head">
+          <span className="head-icon"><IconTerminal className="h-[18px] w-[18px]" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="panel-title">Log</h2>
+            <p className="panel-desc">Aktivitas koneksi dan proses flash.</p>
+          </div>
+          <span className="chip ml-auto">{log.length} baris</span>
+        </div>
+        <div className="p-3 sm:p-4">
+          <div className="log-well h-52" role="log" aria-live="polite" aria-label="Log aktivitas">
+            {log.length === 0 ? (
+              <p className="text-muted-dim">Log muncul di sini.</p>
+            ) : (
+              log.map((line, i) => (
+                <p key={i} className={"whitespace-pre-wrap break-words " + logTone(line)}>{line}</p>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
 
-      <ul className="list-disc space-y-1 pl-5 text-sm text-stone-400">
-        <li>ESP32-C3: kalau tidak terdeteksi, tahan tombol BOOT lalu colok USB.</li>
-        <li>Blue Pill: set BOOT0 ke 1, hubungkan adapter USB-serial (PA9/PA10), tekan reset, baru klik flash.</li>
-      </ul>
+      {/* Panduan */}
+      <div className="panel overflow-hidden">
+        <div className="panel-head">
+          <span className="head-icon"><IconBook className="h-[18px] w-[18px]" /></span>
+          <div className="min-w-0">
+            <h2 className="panel-title">Panduan cepat</h2>
+            <p className="panel-desc">Kalau board tidak langsung terdeteksi.</p>
+          </div>
+        </div>
+        <ul className="divide-y divide-line/60">
+          <li className="flex flex-col gap-1.5 px-4 py-3.5 sm:flex-row sm:items-baseline sm:gap-3 sm:px-5">
+            <span className="tag shrink-0 self-start">ESP32-C3</span>
+            <span className="text-[13px] leading-relaxed text-muted">
+              kalau tidak terdeteksi, tahan tombol BOOT lalu colok USB.
+            </span>
+          </li>
+          <li className="flex flex-col gap-1.5 px-4 py-3.5 sm:flex-row sm:items-baseline sm:gap-3 sm:px-5">
+            <span className="tag shrink-0 self-start">Blue Pill</span>
+            <span className="text-[13px] leading-relaxed text-muted">
+              set BOOT0 ke 1, hubungkan adapter USB-serial (PA9/PA10), tekan reset, baru klik flash.
+            </span>
+          </li>
+        </ul>
+      </div>
     </section>
   );
 }

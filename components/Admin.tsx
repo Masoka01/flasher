@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { Firmware, listFirmware, sha256 } from "@/lib/firmware";
+import { IconAlert, IconLayers, IconLock, IconTrash, IconUpload } from "./icons";
 
-const input = "w-full rounded border border-line bg-bench px-3 py-2";
+const targetLabel = (t: string) => (t === "esp32c3" ? "ESP32-C3" : t === "bluepill" ? "Blue Pill" : t);
 
 export default function Admin() {
   const [session, setSession] = useState<Session | null>(null);
@@ -28,7 +29,12 @@ export default function Admin() {
     refresh();
   }, [session, refresh]);
 
-  if (!supabase) return <p className="mt-6 text-copper">Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY di .env.local.</p>;
+  if (!supabase) return (
+    <div role="alert" className="mt-8 flex items-start gap-3 rounded-xl border border-copper/30 bg-copper/[0.07] px-4 py-3 text-sm leading-relaxed text-copper-hi">
+      <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-copper" />
+      <p>Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY di .env.local.</p>
+    </div>
+  );
 
   async function login(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -69,46 +75,144 @@ export default function Admin() {
   }
 
   if (!session) return (
-    <form onSubmit={login} className="mt-6 max-w-sm space-y-3">
-      <input name="email" type="email" placeholder="Email admin" required className={input} />
-      <input name="password" type="password" placeholder="Password" required className={input} />
-      <button className="rounded bg-copper px-4 py-2 font-medium text-bench">Masuk</button>
-      {msg && <p className="text-sm text-copper">{msg}</p>}
+    <form onSubmit={login} className="panel mt-9 max-w-sm overflow-hidden">
+      <div className="panel-head">
+        <span className="head-icon"><IconLock className="h-[18px] w-[18px]" /></span>
+        <div className="min-w-0">
+          <h2 className="panel-title">Masuk admin</h2>
+          <p className="panel-desc">Pakai akun yang terdaftar di tabel admins.</p>
+        </div>
+      </div>
+      <div className="panel-body space-y-3">
+        <input name="email" type="email" placeholder="Email admin" autoComplete="email" required className="field" />
+        <input name="password" type="password" placeholder="Password" autoComplete="current-password" required className="field" />
+        <button className="btn btn-copper w-full">Masuk</button>
+        {msg && (
+          <p role="alert" className="flex items-start gap-2 text-xs leading-relaxed text-copper">
+            <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{msg}</span>
+          </p>
+        )}
+      </div>
     </form>
   );
 
   if (!isAdmin) return (
-    <div className="mt-6 space-y-3">
-      <p className="text-copper">Akun {session.user.email} belum terdaftar di tabel admins.</p>
-      <button onClick={() => supabase!.auth.signOut()} className="rounded border border-line px-3 py-1">Keluar</button>
+    <div className="panel mt-9 max-w-lg overflow-hidden">
+      <div className="panel-head">
+        <span className="head-icon text-copper"><IconAlert className="h-[18px] w-[18px]" /></span>
+        <div className="min-w-0">
+          <h2 className="panel-title">Akses ditolak</h2>
+          <p className="panel-desc">Halaman ini hanya untuk admin.</p>
+        </div>
+      </div>
+      <div className="panel-body flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm leading-relaxed text-copper">
+          Akun {session.user.email} belum terdaftar di tabel admins.
+        </p>
+        <button onClick={() => supabase!.auth.signOut()} className="btn btn-ghost btn-sm self-start sm:self-auto">Keluar</button>
+      </div>
     </div>
   );
 
   return (
-    <div className="mt-6 space-y-6">
-      <form onSubmit={upload} className="space-y-3 rounded-lg border border-line bg-panel p-4">
-        <input name="name" placeholder="Nama (mis. Simulasi A)" required className={input} />
-        <textarea name="description" placeholder="Deskripsi singkat" className={input} />
-        <div className="flex flex-wrap gap-3">
-          <select name="target" className={input + " sm:w-auto"}><option value="esp32c3">ESP32-C3</option><option value="bluepill">STM32 Blue Pill</option></select>
-          <input name="version" placeholder="Versi (1.0.0)" required className={input + " sm:w-40"} />
-          <input name="flash_address" defaultValue="0x08000000" required className={input + " font-mono sm:w-44"} />
+    <div className="mt-9 space-y-5">
+      <form onSubmit={upload} className="panel overflow-hidden">
+        <div className="panel-head">
+          <span className="head-icon"><IconUpload className="h-[18px] w-[18px]" /></span>
+          <div className="min-w-0">
+            <h2 className="panel-title">Unggah firmware</h2>
+            <p className="panel-desc">File .bin masuk ke storage dan tercatat di katalog.</p>
+          </div>
         </div>
-        <p className="text-xs text-stone-400">Alamat: Blue Pill 0x08000000. ESP32-C3 0x0 (merged) atau 0x10000 (app saja).</p>
-        <input name="file" type="file" accept=".bin" required className="block w-full text-sm" />
-        <button disabled={busy} className="rounded bg-mint px-4 py-2 font-medium text-bench disabled:opacity-40">Unggah firmware</button>
-        {msg && <p className="text-sm text-stone-300">{msg}</p>}
+        <div className="panel-body space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input name="name" placeholder="Nama (mis. Simulasi A)" required className="field sm:col-span-2" />
+            <textarea name="description" placeholder="Deskripsi singkat" className="field min-h-[76px] resize-y sm:col-span-2" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <select name="target" aria-label="Target" className="field select">
+              <option value="esp32c3">ESP32-C3</option>
+              <option value="bluepill">STM32 Blue Pill</option>
+            </select>
+            <input name="version" placeholder="Versi (1.0.0)" required className="field" />
+            <input name="flash_address" defaultValue="0x08000000" required className="field font-mono" />
+          </div>
+          <p className="text-xs leading-relaxed text-muted">
+            Alamat: Blue Pill 0x08000000. ESP32-C3 0x0 (merged) atau 0x10000 (app saja).
+          </p>
+          <div>
+            <span className="field-label">File firmware (.bin)</span>
+            <label className="well cursor-pointer">
+              <input name="file" type="file" accept=".bin" required aria-label="File firmware (.bin)" className="file-input" />
+            </label>
+          </div>
+          <div className="flex flex-col gap-3 border-t border-line/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <button type="submit" disabled={busy} className="btn btn-mint w-full sm:w-auto">
+              {busy ? <span className="spinner" aria-hidden="true" /> : <IconUpload className="h-4 w-4" />}
+              {busy ? "Mengunggah..." : "Unggah firmware"}
+            </button>
+            {msg && (
+              <p
+                role="status"
+                className={
+                  "text-xs leading-relaxed " +
+                  (/tersimpan/i.test(msg) ? "text-mint" : /gagal|harus|pilih/i.test(msg) ? "text-copper" : "text-muted")
+                }
+              >
+                {msg}
+              </p>
+            )}
+          </div>
+        </div>
       </form>
 
-      <ul className="space-y-2">
-        {items.map((fw) => (
-          <li key={fw.id} className="flex items-center justify-between rounded border border-line p-3">
-            <span>{fw.name} <span className="font-mono text-xs text-stone-400">v{fw.version} · {fw.target} · {fw.flash_address}</span></span>
-            <button onClick={() => remove(fw)} className="text-sm text-copper">Hapus</button>
-          </li>
-        ))}
-      </ul>
-      <button onClick={() => supabase!.auth.signOut()} className="rounded border border-line px-3 py-1 text-sm">Keluar</button>
+      <div className="panel overflow-hidden">
+        <div className="panel-head">
+          <span className="head-icon"><IconLayers className="h-[18px] w-[18px]" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="panel-title">Firmware terdaftar</h2>
+            <p className="panel-desc">Daftar yang tampil di katalog flasher.</p>
+          </div>
+          <span className="chip ml-auto">{items.length} item</span>
+        </div>
+        {items.length === 0 ? (
+          <div className="flex flex-col items-center gap-2.5 px-6 py-10 text-center">
+            <span className="head-icon"><IconLayers className="h-[18px] w-[18px]" /></span>
+            <p className="text-sm text-muted">Belum ada firmware yang diunggah.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line/60">
+            {items.map((fw) => (
+              <li key={fw.id} className="flex items-start gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-white/[0.02] sm:items-center sm:px-5">
+                <span className="tag mt-0.5 hidden shrink-0 sm:mt-0 sm:inline-flex">{targetLabel(fw.target)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-sm font-semibold tracking-[-0.01em] text-ink">{fw.name}</span>
+                    <span className="tag sm:hidden">{targetLabel(fw.target)}</span>
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-muted-dim">
+                    v{fw.version} · {fw.target} · {fw.flash_address}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(fw)}
+                  aria-label={`Hapus ${fw.name} v${fw.version}`}
+                  className="btn btn-quiet btn-sm shrink-0"
+                >
+                  <IconTrash className="h-3.5 w-3.5" />
+                  Hapus
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={() => supabase!.auth.signOut()} className="btn btn-ghost btn-sm">Keluar</button>
+      </div>
     </div>
   );
 }
